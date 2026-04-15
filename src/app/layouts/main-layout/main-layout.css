@@ -1,0 +1,72 @@
+/* Layout Principal */
+.layout-wrapper {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* Sidebar */
+.layout-sidebar {
+  width: 280px;
+  background: #1e293b;
+  color: white;
+  display: flex;
+  flex-direction: column;
+  transition: margin-left 0.3s ease;
+  box-shadow: 2px 0 5px rgba(0, 0, 0, 0.1);
+  z-index: 100;
+}
+
+.layout-sidebar.sidebar-hidden {
+  margin-left: -280px;
+}
+
+/* Área Principal */
+.layout-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  transition: margin-left 0.3s ease;
+  background: var(--bg-main);
+  color: var(--text-primary);
+}
+
+.layout-main.sidebar-hidden {
+  margin-left: 0;
+}
+
+/* Contenido Principal */
+.layout-content {
+  flex: 1;
+  overflow-y: auto;
+padding: 0;
+    height: 100vh;
+  background: var(--bg-main);
+  color: var(--text-primary);
+}
+
+.content-wrapper {
+width: 100%;
+    height: 100%;
+  background: var(--bg-main);
+  color: var(--text-primary);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .layout-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 100%;
+    z-index: 1000;
+  }
+  
+  .layout-main {
+    margin-left: 0 !important;
+  }
+  
+  .layout-sidebar.sidebar-hidden {
+    margin-left: -280px;
+  }
+}

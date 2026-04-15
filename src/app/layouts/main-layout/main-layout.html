@@ -1,0 +1,13 @@
+<div class="layout-wrapper">
+  <div class="layout-sidebar" [class.sidebar-hidden]="!sidebarVisible">
+    <app-sidebar></app-sidebar>
+  </div>
+
+<div class="layout-main" [class.sidebar-hidden]="!sidebarVisible">
+    <div class="layout-content">
+      <div class="content-wrapper">
+        <router-outlet></router-outlet>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,101 +1,112 @@
 import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, AbstractControl } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
+import { FormsModule, NgForm } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
 import { InputTextModule } from 'primeng/inputtext';
-import { RouterLink, Router } from '@angular/router';
-import { ToastModule } from 'primeng/toast';
-import { MessageService } from 'primeng/api';
+import { ButtonModule } from 'primeng/button';
+import { MessageModule } from 'primeng/message';
+import { CardModule } from 'primeng/card';
 import { AuthService } from '../../../services/auth.service';
 
 @Component({
   selector: 'app-register',
-  standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, ButtonModule, InputTextModule, RouterLink, ToastModule],
+  imports: [FormsModule, RouterLink, InputTextModule, ButtonModule, MessageModule, CardModule],
   templateUrl: './register.html',
-  styleUrl: './register.css'
+  styleUrl: './register.css',
 })
-export class RegisterComponent {
-  registerForm: FormGroup;
-  showPassword = false;
-  showConfirm = false;
-  loading = false;
+export class Register {
+  user = {
+    username: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
+    fullName: '',
+    birthDate: '',
+    address: '',
+    phone: ''
+  };
+
+  registrationErrors: string[] = [];
 
   constructor(
-    private fb: FormBuilder,
-    private messageService: MessageService,
-    private router: Router,
-    private auth: AuthService
-  ) {
-    this.registerForm = this.fb.group({
-      usuario: ['', Validators.required],
-      email: ['', [Validators.required, Validators.email]],
-      nombreCompleto: ['', Validators.required],
-      direccion: ['', Validators.required],
-      telefono: ['', [Validators.required, Validators.pattern(/^[0-9]{10}$/)]],
-      fechaNacimiento: ['', [Validators.required, this.validarMayoriaEdad]],
-      password: ['', [Validators.required, Validators.minLength(10), Validators.pattern(/.*[#$%&@].*/)]],
-      confirmPassword: ['', Validators.required]
-    }, { validators: this.validarPasswordsIguales });
+    private readonly router: Router,
+    private readonly authService: AuthService
+  ) { }
+
+  async onSubmit(form: NgForm) {
+    this.registrationErrors = [];
+
+    if (form.valid && this.validateCustomFields()) {
+      try {
+        const success = await this.authService.register(this.user);
+        if (success) {
+          this.router.navigate(['/auth/login']);
+        } else {
+          this.registrationErrors.push('No fue posible completar el registro.');
+        }
+      } catch (error: any) {
+        if (error?.status === 409) {
+          this.registrationErrors.push('El usuario o correo ya existe. Usa otro usuario o correo.');
+        } else {
+          this.registrationErrors.push('No fue posible completar el registro.');
+        }
+      }
+    }
   }
 
-  validarMayoriaEdad(control: AbstractControl) {
-    const fechaNac = new Date(control.value);
-    const hoy = new Date();
-    const edad = hoy.getFullYear() - fechaNac.getFullYear();
-    if (edad < 18) return { menorEdad: true };
-    return null;
-  }
+  private validateCustomFields(): boolean {
+    let isValid = true;
 
-  validarPasswordsIguales(group: AbstractControl) {
-    const pass = group.get('password')?.value;
-    const confirmPass = group.get('confirmPassword')?.value;
-    return pass === confirmPass ? null : { noCoincide: true };
-  }
-
-  onRegister() {
-    if (this.registerForm.invalid) {
-      this.registerForm.markAllAsTouched();
-      this.messageService.add({
-        severity: 'warn',
-        summary: 'Formulario incompleto',
-        detail: 'Revisa todos los campos antes de continuar'
-      });
-      return;
+    // Validar contraseña (mínimo 10 caracteres con símbolos especiales)
+    if (!this.isValidPassword(this.user.password)) {
+      this.registrationErrors.push('La contraseña debe tener al menos 10 caracteres e incluir símbolos especiales (!@#$%^&*)');
+      isValid = false;
     }
 
-    this.loading = true;
-    const val = this.registerForm.value;
-
-    const ok = this.auth.register({
-      username: val.usuario,
-      email: val.email,
-      nombreCompleto: val.nombreCompleto,
-      direccion: val.direccion,
-      telefono: val.telefono,
-      fechaNacimiento: val.fechaNacimiento,
-      password: val.password
-    });
-
-    if (!ok) {
-      this.loading = false;
-      this.messageService.add({
-        severity: 'error',
-        summary: 'Email ya registrado',
-        detail: 'Ya existe una cuenta con ese correo electrónico'
-      });
-      return;
+    // Validar confirmación de contraseña
+    if (this.user.password !== this.user.confirmPassword) {
+      this.registrationErrors.push('Las contraseñas no coinciden');
+      isValid = false;
     }
 
-    this.messageService.add({
-      severity: 'success',
-      summary: '¡Registro exitoso!',
-      detail: 'Tu cuenta fue creada. Redirigiendo al login...'
-    });
+    // Validar mayoría de edad
+    if (!this.isAdult(this.user.birthDate)) {
+      this.registrationErrors.push('Debe ser mayor de 18 años para registrarse');
+      isValid = false;
+    }
 
-    setTimeout(() => {
-      this.loading = false;
-      this.router.navigate(['/login']);
-    }, 1500);
+    // Validar teléfono (solo números)
+    if (!this.isValidPhone(this.user.phone)) {
+      this.registrationErrors.push('El número de teléfono debe contener solo números');
+      isValid = false;
+    }
+
+    return isValid;
+  }
+
+  private isValidPassword(password: string): boolean {
+    // Mínimo 10 caracteres y debe contener al menos un símbolo especial
+    const specialChars = /[!@#$%^&*]/;
+    return password.length >= 10 && specialChars.test(password);
+  }
+
+  private isAdult(birthDate: string): boolean {
+    if (!birthDate) return false;
+
+    const today = new Date();
+    const birth = new Date(birthDate);
+    const age = today.getFullYear() - birth.getFullYear();
+    const monthDiff = today.getMonth() - birth.getMonth();
+
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
+      return age - 1 >= 18;
+    }
+
+    return age >= 18;
+  }
+
+  private isValidPhone(phone: string): boolean {
+    // Solo debe contener números y tener al menos 8 dígitos
+    const phoneRegex = /^\d{8,}$/;
+    return phoneRegex.test(phone);
   }
 }

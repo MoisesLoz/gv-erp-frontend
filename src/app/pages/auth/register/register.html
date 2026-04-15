@@ -1,84 +1,118 @@
-<p-toast></p-toast>
+<div class="register-container">
+    <p-card class="register-card">
+        <ng-template #header>
+            <div class="flex flex-col items-center gap-2 p-4">
+                <h2 class="text-2xl font-bold m-0">Registrarse</h2>
+            </div>
+        </ng-template>
+        <form #exampleForm="ngForm" (ngSubmit)="onSubmit(exampleForm)" class="flex flex-col gap-4">
+            @if (registrationErrors.length > 0) {
+            <div class="flex flex-col gap-2">
+                @for (error of registrationErrors; track error) {
+                <p-message severity="error" size="small" variant="simple">{{ error }}</p-message>
+                }
+            </div>
+            }
 
-<div class="auth-wrapper">
-    <div class="auth-card" style="max-width: 500px;">
-        <h2 style="margin-bottom: 1.5rem; color: #333; font-weight: 600;">Crear Cuenta</h2>
-
-        <form [formGroup]="registerForm" (ngSubmit)="onRegister()">
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; text-align: left;">
-
-                <div>
-                    <label>Usuario</label>
-                    <input pInputText formControlName="usuario" style="width: 100%" placeholder="Nombre de usuario" />
+            <div class="form-grid">
+                <div class="flex flex-col gap-1">
+                    <label for="username" class="font-semibold">Usuario</label>
+                    <input pInputText type="text" id="username" placeholder="Usuario" name="username" [(ngModel)]="user.username"
+                        #username="ngModel" [invalid]="username.invalid && username.touched" required class="w-full" />
+                    @if (username.invalid && username.touched) {
+                    <p-message severity="error" size="small" variant="simple">Usuario es requerido.</p-message>
+                    }
                 </div>
 
-                <div>
-                    <label>Email</label>
-                    <input pInputText formControlName="email" style="width: 100%" placeholder="ejemplo@correo.com" />
-                    <small class="p-error"
-                        *ngIf="registerForm.get('email')?.invalid && registerForm.get('email')?.dirty">
-                        Correo no válido.
-                    </small>
+                <div class="flex flex-col gap-1">
+                    <label for="email" class="font-semibold">Correo Electrónico</label>
+                    <input pInputText type="email" id="email" name="email" placeholder="correo@ejemplo.com" [(ngModel)]="user.email"
+                        #email="ngModel" required email [invalid]="email.invalid && email.touched" class="w-full" />
+                    @if (email.invalid && email.touched) {
+                    <p-message severity="error" size="small" variant="simple">
+                        @if (email.hasError('required')) {
+                        Correo es requerido.
+                        }
+                        @if (email.hasError('email')) {
+                        Ingrese un correo válido.
+                            }
+                        </p-message>
+                        }
+                        </div>
+                        
+                        <div class="flex flex-col gap-1">
+                            <label for="fullName" class="font-semibold">Nombre Completo</label>
+                            <input pInputText type="text" id="fullName" placeholder="Nombre completo" name="fullName"
+                                [(ngModel)]="user.fullName" #fullName="ngModel" [invalid]="fullName.invalid && fullName.touched" required
+                                class="w-full" />
+                            @if (fullName.invalid && fullName.touched) {
+                            <p-message severity="error" size="small" variant="simple">Nombre completo es requerido.</p-message>
+                            }
+                        </div>
+                        
+                        <div class="flex flex-col gap-1">
+                            <label for="birthDate" class="font-semibold">Fecha de Nacimiento</label>
+                            <input pInputText type="date" id="birthDate" name="birthDate" [(ngModel)]="user.birthDate" #birthDate="ngModel"
+                                [invalid]="birthDate.invalid && birthDate.touched" required max="2010-12-31" class="w-full" />
+                            @if (birthDate.invalid && birthDate.touched) {
+                            <p-message severity="error" size="small" variant="simple">Fecha de nacimiento es requerida.</p-message>
+                            }
+                        </div>
+                        
+                        <div class="flex flex-col gap-1">
+                            <label for="phone" class="font-semibold">Teléfono</label>
+                            <input pInputText type="tel" id="phone" placeholder="1234567890 (solo números)" name="phone"
+                                [(ngModel)]="user.phone" #phone="ngModel" [invalid]="phone.invalid && phone.touched" required pattern="[0-9]+"
+                                class="w-full" />
+                            @if (phone.invalid && phone.touched) {
+                            <p-message severity="error" size="small" variant="simple">
+                                @if (phone.hasError('required')) {
+                                Teléfono es requerido.
+                                }
+                                @if (phone.hasError('pattern')) {
+                                El teléfono debe contener solo números.
+                                }
+                            </p-message>
+                            }
+                        </div>
+                <div class="flex flex-col gap-1 full-width">
+                    <label for="address" class="font-semibold">Dirección</label>
+                    <input pInputText type="text" id="address" placeholder="Dirección completa" name="address"
+                        [(ngModel)]="user.address" #address="ngModel" [invalid]="address.invalid && address.touched" required
+                        class="w-full" />
+                    @if (address.invalid && address.touched) {
+                    <p-message severity="error" size="small" variant="simple">Dirección es requerida.</p-message>
+                    }
                 </div>
-
-                <div style="grid-column: span 2;">
-                    <label>Nombre Completo</label>
-                    <input pInputText formControlName="nombreCompleto" style="width: 100%" />
-                </div>
-
-                <div style="grid-column: span 2;">
-                    <label>Dirección</label>
-                    <input pInputText formControlName="direccion" style="width: 100%" />
-                </div>
-
-                <div>
-                    <label>Teléfono (10 números)</label>
-                    <input pInputText formControlName="telefono" style="width: 100%" placeholder="Ej. 4421234567"
-                        maxlength="10" /> <small class="p-error"
-                        *ngIf="registerForm.get('telefono')?.errors?.['pattern'] && registerForm.get('telefono')?.dirty">
-                        ¡Deben ser exactamente 10 números!
-                    </small>
-                </div>
-
-                <div>
-                    <label>Fecha Nacimiento</label>
-                    <input pInputText type="date" formControlName="fechaNacimiento" style="width: 100%" />
-                    <small class="p-error"
-                        *ngIf="registerForm.get('fechaNacimiento')?.errors?.['menorEdad'] && registerForm.get('fechaNacimiento')?.dirty">
-                        Debes ser mayor de edad.
-                    </small>
-                </div>
-
-                <div>
-                    <label>Contraseña</label>
-                    <input pInputText type="password" formControlName="password" style="width: 100%"
-                        placeholder="Min. 10 caracteres" />
-                    <small class="p-error"
-                        *ngIf="registerForm.get('password')?.invalid && registerForm.get('password')?.dirty">
-                        Min. 10 car. y un símbolo (#$%&@).
-                    </small>
-                </div>
-
-                <div>
-                    <label>Confirmar Contraseña</label>
-                    <input pInputText type="password" formControlName="confirmPassword" style="width: 100%" />
-                    <small class="p-error"
-                        *ngIf="registerForm.hasError('noCoincide') && registerForm.get('confirmPassword')?.dirty">
-                        Las contraseñas no coinciden.
-                    </small>
-                </div>
-
+            </div>
+            <div class="flex flex-col gap-1">
+                <label for="password" class="font-semibold">Contraseña</label>
+                <small class="text-gray-600">Mínimo 10 caracteres con símbolos especiales (!@#$%^&*)</small>
+                <input pInputText type="password" id="password" placeholder="Contraseña" name="password" [(ngModel)]="user.password"
+                    #password="ngModel" [invalid]="password.invalid && password.touched" required minlength="10" class="w-full" />
+                @if (password.invalid && password.touched) {
+                <p-message severity="error" size="small" variant="simple">
+                    @if (password.hasError('required')) {
+                    Contraseña es requerida.
+                    }
+                    @if (password.hasError('minlength')) {
+                    La contraseña debe tener al menos 10 caracteres.
+                        }
+                    </p-message>
+                }
             </div>
 
-            <div style="margin-top: 2rem;">
-                <p-button type="submit" label="Registrarse" severity="success" [disabled]="registerForm.invalid"
-                    [style]="{ 'width': '100%' }">
-                </p-button>
-
-                <p-button label="Regresar al inicio" severity="secondary" [text]="true" routerLink="/"
-                    [style]="{ 'width': '100%', 'margin-top': '0.5rem' }">
-                </p-button>
+            <div class="flex flex-col gap-1">
+                <label for="confirmPassword" class="font-semibold">Confirmar Contraseña</label>
+                <input pInputText type="password" id="confirmPassword" placeholder="Confirmar contraseña" name="confirmPassword"
+                    [(ngModel)]="user.confirmPassword" #confirmPassword="ngModel"
+                    [invalid]="confirmPassword.invalid && confirmPassword.touched" required class="w-full" />
+                @if (confirmPassword.invalid && confirmPassword.touched) {
+                <p-message severity="error" size="small" variant="simple">Confirmación de contraseña es requerida.</p-message>
+                }
             </div>
+<button pButton severity="primary" type="submit" label="Registrarse" class="w-full mt-4"></button>
+            <p class="text-center text-sm m-0">¿Ya tienes cuenta? <a routerLink="/auth/login" class="text-primary cursor-pointer">Iniciar sesión</a></p>
         </form>
-    </div>
+    </p-card>
 </div>

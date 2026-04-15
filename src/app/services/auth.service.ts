@@ -1,295 +1,279 @@
-import { Injectable, signal, computed } from '@angular/core';
+import { Injectable } from '@angular/core';
+import { Router } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
+import { BehaviorSubject, firstValueFrom } from 'rxjs';
+import { environment } from '../../environments/environment';
+import { ApiResponse } from '../models/api-response';
+import { AuthUser, GroupSummary, LoginResponse } from '../models/auth.models';
 
-export interface User {
-  id: number;
-  username: string;
-  email: string;
-  nombreCompleto: string;
-  direccion: string;
-  telefono: string;
-  fechaNacimiento: string;
-  avatar?: string;
-  permissions: string[];
-  groupIds: number[];
+interface StoredAuthState {
+    user: AuthUser;
+    token: string;
+    permissionsByGroup: Record<string, string[]>;
 }
 
-export interface Group {
-  id: number;
-  nombre: string;
-  descripcion: string;
-  memberIds: number[];
-  createdBy: number;
-}
-
-@Injectable({ providedIn: 'root' })
+@Injectable({
+  providedIn: 'root'
+})
 export class AuthService {
-  private readonly USERS_DB_KEY = 'gv_users_db';
-  private readonly GROUPS_DB_KEY = 'gv_groups_db'; 
-  private readonly CURRENT_USER_KEY = 'gv_current_user';
-  private readonly SELECTED_GROUP_KEY = 'gv_selected_group';
-  private readonly INITIALIZED_KEY = 'gv_initialized'; // ✅ Llave para control de primera carga
+    private currentUser: AuthUser | null = null;
+    private selectedGroupId: number | null = null;
+    private permissionsByGroup: Record<string, string[]> = {};
+    private userGroups: GroupSummary[] = [];
+    private lastSessionSyncAt = 0;
+    private lastGroupsSyncAt = 0;
+    private bootstrapPromise: Promise<void> | null = null;
+    private refreshSessionPromise: Promise<void> | null = null;
+    private loadGroupsPromise: Promise<GroupSummary[]> | null = null;
+    private refreshTimer: ReturnType<typeof setInterval> | null = null;
+    private readonly sessionSyncTtlMs = 5000;
+    private readonly groupSyncTtlMs = 10000;
+    private readonly sessionChangedSubject = new BehaviorSubject<number>(Date.now());
+    readonly sessionChanged$ = this.sessionChangedSubject.asObservable();
 
-  private syncChannel = new BroadcastChannel('gv_auth_sync_channel');
-
-  static readonly PERMISSIONS = [
-    'group:add', 'group:edit', 'group:delete',
-    'user:add', 'user:edit', 'user:delete', 'user:view',
-    'ticket:add', 'ticket:edit', 'ticket:delete', 'ticket:view',
-    'superAdmin'
-  ];
-
-  users = signal<User[]>(this.initializeAndLoadUsers());
-  groups = signal<Group[]>(this.loadGroupsFromStorage());
-
-  private currentUserId = signal<number | null>(this.loadCurrentUserId());
-  selectedGroup = signal<Group | null>(this.loadSelectedGroup());
-
-  currentUser = computed(() => {
-    const allUsers = this.users(); 
-    const id = this.currentUserId();
-    if (!id) return null;
-    return allUsers.find(u => u.id === id) ?? null;
-  });
-
-  constructor() {
-    window.addEventListener('storage', (event) => {
-      if (event.key === this.USERS_DB_KEY && event.newValue) {
-        this.users.set(JSON.parse(event.newValue));
-      }
-      if (event.key === this.GROUPS_DB_KEY && event.newValue) {
-        this.groups.set(JSON.parse(event.newValue));
-      }
-    });
-
-    this.syncChannel.onmessage = (event) => {
-      if (event.data && event.data.type === 'SYNC_USERS') {
-        this.users.set(event.data.payload);
-      }
-    };
-  }
-
-  private loadGroupsFromStorage(): Group[] {
-    const stored = localStorage.getItem(this.GROUPS_DB_KEY);
-    if (stored) return JSON.parse(stored);
-
-    const initialGroups: Group[] = [
-      { id: 1, nombre: 'Equipo Dev', descripcion: 'Desarrollo backend y frontend', memberIds: [1, 2, 3], createdBy: 1 },
-      { id: 2, nombre: 'Soporte', descripcion: 'Atención a clientes', memberIds: [1, 2, 4], createdBy: 2 },
-      { id: 3, nombre: 'UX', descripcion: 'Diseño y experiencia de usuario', memberIds: [1, 3, 4], createdBy: 1 }
-    ];
-    localStorage.setItem(this.GROUPS_DB_KEY, JSON.stringify(initialGroups));
-    return initialGroups;
-  }
-
-  private saveGroups(newGroups: Group[]) {
-    this.groups.set([...newGroups]);
-    localStorage.setItem(this.GROUPS_DB_KEY, JSON.stringify(newGroups));
-  }
-
-  private initializeAndLoadUsers(): User[] {
-    const stored = localStorage.getItem(this.USERS_DB_KEY);
-    const isInitialized = localStorage.getItem(this.INITIALIZED_KEY); // ✅ Verificamos si ya se inicializó antes
-
-    const initialUsers: User[] = [
-      { id: 1, username: 'superadmin', 
-        email: 'superadmin@gverp.com', 
-        nombreCompleto: 'Super Administrador', 
-        direccion: 'Santiago de Querétaro, México', 
-        telefono: '4421234567', 
-        fechaNacimiento: '1990-01-01',
-        permissions: [...AuthService.PERMISSIONS], 
-        groupIds: [1, 2, 3] },
-      { id: 2, username: 'admin@gmail.com', 
-        email: 'admin@gmail.com', 
-        nombreCompleto: 'Moises Lozano Acosta', 
-        direccion: 'Santiago de Querétaro, México',
-        telefono: '4421234567', fechaNacimiento: '1990-05-15', 
-        permissions: ['group:add', 'group:edit', 'group:delete', 'ticket:add', 'ticket:edit', 'ticket:view', 'user:view'], 
-        groupIds: [1, 2] },
-      { id: 3, 
-        username: 'jorge@gmail.com', 
-        email: 'jorge@gmail.com', 
-        nombreCompleto: 'Jorge Torres', 
-        direccion: 'CDMX', 
-        telefono: '5551234567', 
-        fechaNacimiento: '1995-03-20', 
-        permissions: ['ticket:view','ticket:add'], 
-        groupIds: [1, 3] },
-      { id: 4, 
-        username: 'ana@gmail.com', 
-        email: 'ana@gmail.com', 
-        nombreCompleto: 'Ana García', 
-        direccion: 'Guadalajara', 
-        telefono: '3331234567', 
-        fechaNacimiento: '1993-07-10', 
-        permissions: ['ticket:add', 'ticket:edit', 'ticket:view'], 
-        groupIds: [2, 3] }
-    ];
-
-    // ✅ Si no hay nada guardado Y es la primera vez que corre la app:
-    if (!stored && !isInitialized) {
-      localStorage.setItem(this.USERS_DB_KEY, JSON.stringify(initialUsers));
-      localStorage.setItem(this.INITIALIZED_KEY, 'true'); // Marcamos como inicializado
-      return initialUsers;
+    constructor(
+        private readonly router: Router,
+        private readonly http: HttpClient
+    ) {
+        this.startSessionRefresh();
     }
 
-    // ✅ Si ya existe información o ya fue inicializado, respetamos el Storage (aunque esté vacío)
-    let usersFromStorage: User[] = stored ? JSON.parse(stored) : [];
-    let needsUpdate = false;
+    async login(email: string, password: string): Promise<boolean> {
+        const response = await firstValueFrom(
+            this.http.post<ApiResponse<LoginResponse>>(`${environment.apiGatewayUrl}/auth/login`, {
+                email,
+                password
+            })
+        );
 
-    usersFromStorage = usersFromStorage.map(storedUser => {
-      const codeUser = initialUsers.find(u => u.id === storedUser.id);
-      if (codeUser && JSON.stringify(codeUser.permissions) !== JSON.stringify(storedUser.permissions)) {
-        needsUpdate = true;
-        return { ...storedUser, permissions: codeUser.permissions };
-      }
-      return storedUser;
-    });
+        if (response.statusCode !== 200 || !response.data?.token || !response.data?.user) {
+            return false;
+        }
 
-    if (needsUpdate) localStorage.setItem(this.USERS_DB_KEY, JSON.stringify(usersFromStorage));
-    return usersFromStorage;
-  }
+        this.setAuthState({
+            user: response.data.user,
+            token: response.data.token,
+            permissionsByGroup: response.data.permissionsByGroup || {}
+        });
 
-  private loadCurrentUserId(): number | null {
-    const stored = sessionStorage.getItem(this.CURRENT_USER_KEY);
-    if (!stored) return null;
-    try {
-      const parsed = JSON.parse(stored);
-      return typeof parsed === 'number' ? parsed : parsed?.id ?? null;
-    } catch { return null; }
-  }
+        void this.loadUserGroups();
+      return true;
+    }
 
-  private loadSelectedGroup(): Group | null {
-    const stored = sessionStorage.getItem(this.SELECTED_GROUP_KEY);
-    return stored ? JSON.parse(stored) : null;
-  }
+    async register(payload: {
+        username: string;
+        email: string;
+        password: string;
+        fullName?: string;
+        birthDate?: string;
+        address?: string;
+        phone?: string;
+    }): Promise<boolean> {
+        const response = await firstValueFrom(
+            this.http.post<ApiResponse<{ id: number; email: string; username: string }>>(
+                `${environment.apiGatewayUrl}/auth/register`,
+                payload
+            )
+        );
 
-  login(email: string, password: string): boolean {
-    const user = this.users().find(u => u.email === email || u.username === email);
-    if (!user) return false;
-    this.currentUserId.set(user.id);
-    sessionStorage.setItem(this.CURRENT_USER_KEY, JSON.stringify(user.id));
-    return true;
+        return response.statusCode === 201;
   }
 
   logout(): void {
-    sessionStorage.removeItem(this.CURRENT_USER_KEY);
-    sessionStorage.removeItem(this.SELECTED_GROUP_KEY);
-    this.currentUserId.set(null);
-    this.selectedGroup.set(null);
+    this.currentUser = null;
+    this.selectedGroupId = null;
+      this.permissionsByGroup = {};
+      this.userGroups = [];
+      this.lastSessionSyncAt = 0;
+      this.lastGroupsSyncAt = 0;
+      this.bootstrapPromise = null;
+      this.refreshSessionPromise = null;
+      this.loadGroupsPromise = null;
+      localStorage.removeItem('auth_token');
+      this.stopSessionRefresh();
+      this.sessionChangedSubject.next(Date.now());
+    this.router.navigate(['/auth/login']);
   }
 
-  selectGroup(group: Group): void {
-    sessionStorage.setItem(this.SELECTED_GROUP_KEY, JSON.stringify(group));
-    this.selectedGroup.set(group);
+    getCurrentUser(): AuthUser | null {
+    return this.currentUser;
   }
 
-  getGroupsForUser(userId: number): Group[] {
-    return this.groups().filter(g => g.memberIds.includes(userId));
-  }
-
-  getUserById(id: number): User | undefined {
-    return this.users().find(u => u.id === id);
-  }
-
-  hasPermission(permission: string): boolean {
-    const user = this.currentUser();
-    if (!user) return false;
-    return user.permissions.includes('superAdmin') || user.permissions.includes(permission);
-  }
-
-  isSuperAdmin(): boolean {
-    return this.currentUser()?.permissions.includes('superAdmin') ?? false;
-  }
-
-  register(data: any): boolean {
-    if (this.users().find(u => u.email === data.email)) return false;
-    const newUser: User = {
-      id: Math.max(...this.users().map(u => u.id), 0) + 1,
-      username: data.username || data.email!,
-      email: data.email!,
-      nombreCompleto: data.nombreCompleto || '',
-      direccion: data.direccion || '',
-      telefono: data.telefono || '',
-      fechaNacimiento: data.fechaNacimiento || '',
-      permissions: [],
-      groupIds: []
-    };
-    this.users.update(list => {
-      const newList = [...list, newUser];
-      localStorage.setItem(this.USERS_DB_KEY, JSON.stringify(newList));
-      this.syncChannel.postMessage({ type: 'SYNC_USERS', payload: newList });
-      return newList;
-    });
-    return true;
-  }
-
-  updateUser(updated: User): void {
-    this.users.update(list => {
-      const newList = list.map(u => u.id === updated.id ? { ...updated } : u);
-      localStorage.setItem(this.USERS_DB_KEY, JSON.stringify(newList));
-      this.syncChannel.postMessage({ type: 'SYNC_USERS', payload: newList });
-      return [...newList]; 
-    });
-    if (this.currentUserId() === updated.id) {
-       const currentId = updated.id;
-       this.currentUserId.set(null);
-       setTimeout(() => this.currentUserId.set(currentId), 0);
+    getAuthToken(): string | null {
+        return localStorage.getItem('auth_token');
     }
-  }
 
-  updateGroup(updated: Group): void {
-    const currentGroups = this.groups();
-    const newList = currentGroups.map(g => g.id === updated.id ? { ...updated } : g);
-    this.saveGroups(newList);
-  }
-
-  addPermissionToUser(userId: number, permission: string): void {
-    const user = this.users().find(u => u.id === userId);
-    if (!user || user.permissions.includes(permission)) return;
-    this.updateUser({ ...user, permissions: [...user.permissions, permission] });
-  }
-
-  removePermissionFromUser(userId: number, permission: string): void {
-    const user = this.users().find(u => u.id === userId);
-    if (!user) return;
-    this.updateUser({ ...user, permissions: user.permissions.filter(p => p !== permission) });
-  }
-
-  getUsersInGroup(groupId: number): User[] {
-    const group = this.groups().find(g => g.id === groupId);
-    if (!group) return [];
-    return this.users().filter(u => group.memberIds.includes(u.id));
-  }
-
-  addUserToGroup(userId: number, groupId: number): void {
-    const group = this.groups().find(g => g.id === groupId);
-    const user = this.users().find(u => u.id === userId);
-    if (!group || !user) return;
-
-    if (!group.memberIds.includes(userId)) {
-      this.updateGroup({ ...group, memberIds: [...group.memberIds, userId] });
+  isAuthenticated(): boolean {
+        return Boolean(this.getAuthToken());
     }
-    if (!user.groupIds.includes(groupId)) {
-      this.updateUser({ ...user, groupIds: [...user.groupIds, groupId] });
+
+    async refreshSession(force = false): Promise<void> {
+        if (!this.isAuthenticated()) return;
+
+        if (this.refreshSessionPromise) {
+            return this.refreshSessionPromise;
+        }
+
+        if (!force && this.currentUser && Date.now() - this.lastSessionSyncAt < this.sessionSyncTtlMs) {
+            return;
+        }
+
+        this.refreshSessionPromise = (async () => {
+            const response = await firstValueFrom(
+                this.http.get<ApiResponse<LoginResponse['user'] & { permissionsByGroup?: Record<string, string[]> }>>(
+                    `${environment.apiGatewayUrl}/users/me`
+                )
+            );
+
+            if (response.statusCode === 200 && response.data) {
+                this.currentUser = {
+                    id: response.data.id,
+                    username: response.data.username,
+                    email: response.data.email,
+                    isSuperAdmin: response.data.isSuperAdmin
+                };
+                this.permissionsByGroup = response.data.permissionsByGroup || {};
+                this.lastSessionSyncAt = Date.now();
+                this.sessionChangedSubject.next(Date.now());
+            }
+        })().finally(() => {
+            this.refreshSessionPromise = null;
+        });
+
+        return this.refreshSessionPromise;
     }
+
+    async bootstrapSession(): Promise<void> {
+        if (!this.isAuthenticated()) return;
+
+        if (this.bootstrapPromise) {
+            return this.bootstrapPromise;
+        }
+
+        this.bootstrapPromise = (async () => {
+            try {
+                await this.refreshSession();
+                await this.loadUserGroups();
+            } catch {
+                // Si el token ya no sirve, dejamos la sesión local como está hasta que el usuario reautentique.
+            } finally {
+                this.bootstrapPromise = null;
+            }
+        })();
+
+        return this.bootstrapPromise;
+    }
+
+    async loadUserGroups(force = false): Promise<GroupSummary[]> {
+        if (!this.isAuthenticated()) {
+            this.userGroups = [];
+            return [];
+        }
+
+        if (this.loadGroupsPromise) {
+            return this.loadGroupsPromise;
+        }
+
+        if (!force && this.userGroups.length > 0 && Date.now() - this.lastGroupsSyncAt < this.groupSyncTtlMs) {
+            return [...this.userGroups];
+        }
+
+        this.loadGroupsPromise = (async () => {
+            const response = await firstValueFrom(
+                this.http.get<ApiResponse<GroupSummary[]>>(`${environment.apiGatewayUrl}/groups/my`)
+            );
+
+            this.userGroups = response.statusCode === 200 && Array.isArray(response.data) ? response.data : [];
+            this.lastGroupsSyncAt = Date.now();
+            return this.userGroups;
+        })().finally(() => {
+            this.loadGroupsPromise = null;
+        });
+
+        return this.loadGroupsPromise;
+    }
+
+    getUserGroups(): GroupSummary[] {
+        return [...this.userGroups];
   }
 
-  removeUserFromGroup(userId: number, groupId: number): void {
-    const group = this.groups().find(g => g.id === groupId);
-    const user = this.users().find(u => u.id === userId);
-    if (!group || !user) return;
-
-    this.updateGroup({ ...group, memberIds: group.memberIds.filter(id => id !== userId) });
-    this.updateUser({ ...user, groupIds: user.groupIds.filter(id => id !== groupId) });
+    saveUserGroups(_email: string, groups: GroupSummary[]): void {
+        this.userGroups = Array.isArray(groups) ? groups : [];
   }
 
-  deleteUser(userId: number): void {
-    this.users.update(list => {
-      const newList = list.filter(u => u.id !== userId);
-      localStorage.setItem(this.USERS_DB_KEY, JSON.stringify(newList));
-      this.syncChannel.postMessage({ type: 'SYNC_USERS', payload: newList });
-      return newList;
-    });
+  selectGroup(groupId: number): void {
+      this.selectedGroupId = groupId;
   }
+
+  getSelectedGroupId(): number | null {
+    return this.selectedGroupId;
+  }
+
+    getSelectedGroup(): GroupSummary | null {
+        if (!this.selectedGroupId) {
+      return null;
+    }
+
+        return this.getUserGroups().find((group) => group.id === this.selectedGroupId) || null;
+    }
+
+    getPermissionsByGroup(): Record<string, string[]> {
+        return { ...this.permissionsByGroup };
+    }
+
+    getPermissionsForGroup(groupId?: number | null): string[] {
+        if (groupId) {
+            return this.permissionsByGroup[String(groupId)] || [];
+        }
+
+        if (this.selectedGroupId) {
+            return this.permissionsByGroup[String(this.selectedGroupId)] || [];
+        }
+
+        return Array.from(
+            new Set(Object.values(this.permissionsByGroup).flatMap((permissions) => permissions || []))
+        );
+    }
+
+    async reloadGroups(): Promise<void> {
+        await this.loadUserGroups(true);
+    }
+
+    private setAuthState(state: StoredAuthState): void {
+        this.currentUser = state.user;
+        this.permissionsByGroup = state.permissionsByGroup || {};
+        this.lastSessionSyncAt = Date.now();
+        localStorage.setItem('auth_token', state.token);
+        this.sessionChangedSubject.next(Date.now());
+        this.startSessionRefresh();
+    }
+
+    private startSessionRefresh(): void {
+        if (this.refreshTimer) {
+            return;
+        }
+
+        this.refreshTimer = setInterval(() => {
+            if (!this.isAuthenticated()) {
+                return;
+            }
+
+            void this.refreshSession();
+        }, 30000);
+    }
+
+    private stopSessionRefresh(): void {
+        if (this.refreshTimer) {
+            clearInterval(this.refreshTimer);
+            this.refreshTimer = null;
+        }
+    }
+
+    private loadFromStorage(): void {
+        const token = localStorage.getItem('auth_token');
+
+        if (!token) {
+            return;
+        }
+    }
 }

@@ -1,83 +1,191 @@
-<p-toast></p-toast>
-<div class="gm-page">
-    <div class="gm-header">
-        <h1>⚙️ Gestión de Grupo</h1>
-        <p>Administra los miembros y configuración de {{ selectedGroup()?.nombre }}</p>
-    </div>
+<div class="group-management-container">
+  <p-toast></p-toast>
+  <p-confirmDialog></p-confirmDialog>
 
-    <!-- Group config -->
-    <div class="gm-card" *ngIf="canEdit()">
-        <div class="card-title-row">
-            <h3>Configuración del grupo</h3>
-            <div class="card-actions">
-                <button *ngIf="!editingName()" class="action-btn edit-btn" (click)="editingName.set(true)">
-                    ✏️ Editar
-                </button>
-                <button *ngIf="editingName()" class="action-btn save-btn" (click)="saveGroupName()">
-                    ✓ Guardar
-                </button>
-                <button *ngIf="editingName()" class="action-btn cancel-btn" (click)="editingName.set(false)">
-                    ✕ Cancelar
-                </button>
-            </div>
+  @if (!selectedGroup) {
+  <div class="group-empty">
+    <i class="pi pi-info-circle"></i>
+    <div>
+      <h2>Selecciona un grupo</h2>
+      <p>Selecciona un grupo para gestionar sus usuarios y configuracion.</p>
+    </div>
+  </div>
+  } @else {
+    <div class="page-header">
+      <div>
+        <h1><i class="pi pi-cog"></i> Gestión del Grupo</h1>
+        <p class="subtitle">{{ groupConfig?.nombre }}</p>
+      </div>
+      <div class="header-actions">
+        @if (canEditGroup()) {
+        <div class="header-action-item">
+          <button pButton label="Editar Grupo" icon="pi pi-pencil" severity="warn" (click)="openEditGroupModal()">
+          </button>
         </div>
-        <div class="form-row">
-            <div class="field">
-                <label>Nombre del grupo</label>
-                <input pInputText [value]="groupName()"
-                    (input)="groupName.set($any($event.target).value)"
-                    [disabled]="!editingName()" />
-            </div>
-            <div class="field">
-                <label>Descripción</label>
-                <input pInputText [value]="groupDesc()"
-                    (input)="groupDesc.set($any($event.target).value)"
-                    [disabled]="!editingName()" />
-            </div>
+        }
+        @if (canDeleteGroup()) {
+        <div class="header-action-item">
+          <button pButton label="Eliminar Grupo" icon="pi pi-trash" severity="danger" (click)="deleteGroup()"
+            [disabled]="isDeletingGroup" [loading]="isDeletingGroup">
+          </button>
+        </div>
+        }
         </div>
     </div>
 
-    <!-- Members -->
-    <div class="gm-card">
-        <div class="card-title-row">
-            <h3>👥 Miembros del grupo ({{ members().length }})</h3>
+    <!-- Configuración básica del grupo -->
+    <div class="section">
+      <p-card>
+        <ng-template #header>
+          <div class="card-header">
+            <h2><i class="pi pi-info-circle"></i> Información del Grupo</h2>
+          </div>
+        </ng-template>
+
+        <div class="info-grid">
+          <div class="info-item">
+            <span>Nombre:</span>
+            <span>{{ groupConfig?.nombre }}</span>
+          </div>
+          <div class="info-item">
+            <span>Categoría:</span>
+            <span>{{ groupConfig?.categoria }}</span>
+          </div>
+          <div class="info-item">
+            <span>Total de usuarios:</span>
+            <span>{{ (groupConfig?.usuarios || []).length }}</span>
+          </div>
+        </div>
+        </p-card>
         </div>
 
-        <div class="add-member-row" *ngIf="canAdd()">
-            <input pInputText
-                [value]="newMemberEmail()"
-                (input)="newMemberEmail.set($any($event.target).value)"
-                placeholder="Email del nuevo miembro..."
-                class="email-input" />
-            <button class="action-btn save-btn" (click)="addMember()">
-                + Añadir
-            </button>
-        </div>
+    <!-- Lista de usuarios del grupo -->
+    <div class="section">
+      <div class="section-header">
+        <h2><i class="pi pi-users"></i> Usuarios del Grupo</h2>
+        @if (canAddUser()) {
+        <button pButton label="Añadir Usuario" icon="pi pi-user-plus" severity="success" (click)="openAddUserModal()">
+        </button>
+        }
+      </div>
 
-        <div class="members-list">
-            <div *ngFor="let member of members()" class="member-row">
-                <div class="member-avatar">{{ member.nombreCompleto[0] }}</div>
-                <div class="member-info">
-                    <span class="member-name">{{ member.nombreCompleto }}</span>
-                    <span class="member-email">{{ member.email }}</span>
-                </div>
-                <div class="member-perms">
-                    <span *ngFor="let p of member.permissions.slice(0, 3)" class="perm-tag">{{ p }}</span>
-                    <span *ngIf="member.permissions.length > 3" class="perm-more">
-                        +{{ member.permissions.length - 3 }}
-                    </span>
-                    <span *ngIf="member.permissions.length === 0" class="perm-none">Sin permisos</span>
-                </div>
-                <button *ngIf="canDelete()" class="action-btn danger-btn" (click)="removeMember(member.id)"
-                    title="Eliminar del grupo">
-                    🗑️
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <div class="no-access" *ngIf="!canEdit() && !canAdd() && !canDelete()">
-        <div style="font-size:2rem">🔒</div>
-        <p>No tienes permisos para administrar este grupo.</p>
-    </div>
+      @if (groupConfig) {
+      <p-table [value]="groupConfig.usuarios" [tableStyle]="{'min-width': '100%'}">
+        <ng-template #header>
+          <tr>
+            <th scope="col">Email</th>
+            <th scope="col">Usuario</th>
+            @if (canDeleteUser()) {
+            <th scope="col">Acciones</th>
+            }
+          </tr>
+        </ng-template>
+        <ng-template #body let-user>
+          <tr>
+            <td>{{ user.email }}</td>
+            <td>{{ user.username }}</td>
+            @if (canDeleteUser()) {
+            <td>
+              @if (canDeleteUser()) {
+              <button pButton icon="pi pi-trash" severity="danger" size="small" (click)="removeUserFromGroup(user.email)"
+                [disabled]="user.email === currentUser?.email || isRemovingUser(user.id)" [loading]="isRemovingUser(user.id)"
+                title="Eliminar del grupo">
+              </button>
+              }
+            </td>
+            }
+          </tr>
+        </ng-template>
+      </p-table>
+      }
+      </div>
+  }
 </div>
+
+<!-- Modal Añadir Usuario -->
+<p-dialog 
+  header="Añadir Usuario al Grupo" 
+  [(visible)]="displayAddUserModal" 
+  [modal]="true" 
+  [style]="{width: '500px'}">
+  
+  <div class="modal-content">
+    <div class="field">
+      <label for="userEmail">Usuario *</label>
+      <p-select id="userEmail" [(ngModel)]="newUserEmail" [options]="availableUserOptions" optionLabel="label"
+        optionValue="value" class="w-full" appendTo="body" placeholder="Selecciona usuario disponible">
+      </p-select>
+    </div>
+
+    <div class="info-box">
+      <i class="pi pi-info-circle"></i>
+      <span>El usuario será añadido con permisos básicos (ver, crear tickets, comentar)</span>
+    </div>
+  </div>
+
+  <ng-template #footer>
+    <button 
+      pButton 
+      label="Cancelar" 
+      severity="secondary" 
+      (click)="displayAddUserModal = false">
+    </button>
+    <button 
+      pButton 
+      label="Añadir Usuario" 
+      severity="success" 
+      icon="pi pi-user-plus"
+      (click)="addUserToGroup()"
+      [disabled]="!newUserEmail.trim() || isAddingUser"
+      [loading]="isAddingUser">
+    </button>
+  </ng-template>
+</p-dialog>
+
+<!-- Modal Editar Grupo -->
+<p-dialog 
+  header="Editar Configuración del Grupo" 
+  [(visible)]="displayEditGroupModal" 
+  [modal]="true" 
+  [style]="{width: '600px'}">
+  
+  <div class="modal-content">
+    <div class="field">
+      <label for="groupName">Nombre del grupo *</label>
+      <input 
+        pInputText 
+        id="groupName" 
+        [(ngModel)]="editedGroupName" 
+        class="w-full"
+        placeholder="Nombre del grupo">
+    </div>
+
+    <div class="field">
+      <label for="groupCategory">Categoría *</label>
+      <input 
+        pInputText 
+        id="groupCategory" 
+        [(ngModel)]="editedGroupCategory" 
+        class="w-full"
+        placeholder="Categoría del grupo">
+    </div>
+  </div>
+
+  <ng-template #footer>
+    <button 
+      pButton 
+      label="Cancelar" 
+      severity="secondary" 
+      (click)="displayEditGroupModal = false">
+    </button>
+    <button 
+      pButton 
+      label="Guardar Cambios" 
+      severity="success" 
+      icon="pi pi-save"
+      (click)="saveGroupSettings()"
+      [disabled]="!editedGroupName.trim() || !editedGroupCategory.trim() || isSavingGroup"
+      [loading]="isSavingGroup">
+    </button>
+  </ng-template>
+</p-dialog>

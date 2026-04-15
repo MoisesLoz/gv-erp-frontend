@@ -1,22 +1,29 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router, ActivatedRouteSnapshot } from '@angular/router';
+import { CanActivateFn, Router } from '@angular/router';
+import { PermissionService } from '../services/permission.service';
 import { AuthService } from '../services/auth.service';
 
-export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
-  const auth = inject(AuthService);
-  const router = inject(Router);
+export function permissionGuard(requiredPermission: string | string[]): CanActivateFn {
+  return async () => {
+    const permissionService = inject(PermissionService);
+    const authService = inject(AuthService);
+    const router = inject(Router);
 
-  const requiredPermission = route.data['permission'] as string;
+    if (!authService.getCurrentUser()) {
+      await authService.bootstrapSession();
+    }
 
-  if (!auth.currentUser()) {
-    router.navigate(['/login']);
+    permissionService.refreshPermissions();
+
+    const permissions = Array.isArray(requiredPermission)
+      ? requiredPermission
+      : [requiredPermission];
+
+    if (permissions.some((permission) => permissionService.hasPermission(permission))) {
+      return true;
+    }
+
+    router.navigate(['/dashboard/home']);
     return false;
-  }
-
-  if (!auth.hasPermission(requiredPermission)) {
-    router.navigate(['/dashboard']); // o una página de "sin acceso"
-    return false;
-  }
-
-  return true;
-};
+  };
+}

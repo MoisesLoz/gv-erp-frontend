@@ -1,36 +1,57 @@
-import { Component, computed } from '@angular/core';
-import { RouterModule } from '@angular/router';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
+import { PermissionService } from '../../services/permission.service';
+import { Subscription } from 'rxjs';
 
 @Component({
   selector: 'app-sidebar',
   standalone: true,
-  imports: [RouterModule, CommonModule],
+  imports: [CommonModule, RouterLink, RouterLinkActive],
   templateUrl: './sidebar.html',
-  styleUrls: ['./sidebar.css']
+  styleUrl: './sidebar.css',
 })
-export class SidebarComponent {
-  currentUser = computed(() => this.auth.currentUser());
-  selectedGroup = computed(() => this.auth.selectedGroup());
+export class Sidebar implements OnInit, OnDestroy {
+  currentUser: any = null;
+  isSuperAdmin = false;
+  private readonly subscriptions = new Subscription();
 
-  userInitials = computed(() => {
-    const name = this.currentUser()?.nombreCompleto || '';
-    return name.split(' ').map((n: string) => n[0]).slice(0, 2).join('').toUpperCase();
-  });
+  constructor(
+    private readonly authService: AuthService,
+    private readonly permissionService: PermissionService,
+    private readonly cdr: ChangeDetectorRef
+  ) { }
 
-  canManageGroup = computed(() =>
-    this.auth.hasPermission('group:add') ||
-    this.auth.hasPermission('group:edit') ||
-    this.auth.hasPermission('group:delete')
-  );
+  ngOnInit(): void {
+    this.currentUser = this.authService.getCurrentUser();
+    this.isSuperAdmin = this.permissionService.isSuperAdmin();
+    this.subscriptions.add(
+      this.permissionService.permissionsChanged$.subscribe(() => {
+        this.isSuperAdmin = this.permissionService.isSuperAdmin();
+        this.cdr.detectChanges();
+      })
+    );
+  }
 
-  isSuperAdmin = computed(() => this.auth.isSuperAdmin());
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
+  }
 
-  constructor(private auth: AuthService) {}
+  get canViewGroups(): boolean {
+    return this.permissionService.hasPermission('group:view');
+  }
 
-  logout() {
-    this.auth.logout();
-    window.location.href = '/login';
+  get canManageGroup(): boolean {
+    return this.permissionService.canManageGroup();
+  }
+
+  get canViewUsers(): boolean {
+    return this.permissionService.hasPermission('user:view');
+  }
+
+  logout(): void {
+    this.authService.logout();
   }
 }
+

@@ -1,67 +1,56 @@
-<div class="sidebar">
-  <div class="sidebar-brand">
-    <div class="brand-icon">GV</div>
-    <div class="brand-text">
-      <span class="brand-name">GV-ERP</span>
-      <span class="brand-version">v1.0.0</span>
+<div class="sidebar-header">
+  <h3>ERP MOISES</h3>
+  @if (currentUser) {
+    <div class="user-badge">
+      <i class="pi pi-user"></i>
+      <span>{{ currentUser.username }}</span>
     </div>
-  </div>
+  }
+</div>
 
-  <div class="group-badge" *ngIf="selectedGroup()">
-    <i class="pi pi-users"></i>
-    <span>{{ selectedGroup()?.nombre }}</span>
-  </div>
-
+<div class="sidebar-content">
   <nav class="sidebar-nav">
-    <span class="nav-section">Principal</span>
-
-    <a routerLink="/dashboard" routerLinkActive="active" class="nav-link">
+    <a routerLink="/dashboard/home" 
+       routerLinkActive="active" 
+       class="nav-item">
       <i class="pi pi-home"></i>
       <span>Dashboard</span>
     </a>
 
-    <span class="nav-section">Personal</span>
-    <a routerLink="/profile" routerLinkActive="active" class="nav-link">
-      <i class="pi pi-user"></i>
-      <span>Mi Perfil</span>
-    </a>
+    @if (canViewGroups) {
+      <a routerLink="/dashboard/group" 
+         routerLinkActive="active" 
+         class="nav-item">
+        <i class="pi pi-th-large"></i>
+        <span>Workspace</span>
+      </a>
 
-    @if (canManageGroup() || isSuperAdmin()) {
-      <span class="nav-section">Administración</span>
-      
-      @if (canManageGroup()) {
-        <a routerLink="/group-management" routerLinkActive="active" class="nav-link">
-          <i class="pi pi-cog"></i>
-          <span>Gestión de Grupo</span>
-        </a>
-      }
-
-      @if (isSuperAdmin()) {
-        <a routerLink="/user-management" routerLinkActive="active" class="nav-link">
-          <i class="pi pi-shield"></i>
-          <span>Gestión de Usuarios</span>
-        </a>
+      @if (canManageGroup) {
+      <a routerLink="/dashboard/group-management" routerLinkActive="active" class="nav-item">
+        <i class="pi pi-cog"></i>
+        <span>Gestión Grupo</span>
+      </a>
       }
     }
-  </nav>
 
-  <div class="sidebar-footer">
-    <div class="user-info">
-      <div class="user-avatar">{{ userInitials() }}</div>
-      <div class="user-details">
-        <span class="user-name">{{ currentUser()?.nombreCompleto }}</span>
-        <span class="user-email">{{ currentUser()?.email }}</span>
+    @if (canViewUsers) {
+      <div class="nav-divider">
+        <span>Administración</span>
       </div>
-    </div>
-    <div class="footer-actions">
-      <a routerLink="/groups" class="footer-btn switch-btn">
-        <i class="pi pi-refresh"></i>
-        <span>Cambiar grupo</span>
+      <a routerLink="/dashboard/user" 
+         routerLinkActive="active" 
+         class="nav-item admin">
+        <i class="pi pi-users"></i>
+        <span>Usuarios</span>
       </a>
-      <button class="footer-btn logout-btn" (click)="logout()">
-        <i class="pi pi-sign-out"></i>
-        <span>Cerrar sesión</span>
-      </button>
-    </div>
-  </div>
+    }
+  </nav>
+</div>
+
+<div class="sidebar-footer">
+  <button class="logout-btn" (click)="logout()">
+    <i class="pi pi-sign-out"></i>
+    <span>Cerrar sesión</span>
+  </button>
+  <span class="version">v1.3</span>
 </div>

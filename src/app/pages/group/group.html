@@ -1,0 +1,685 @@
+<div class="group-workspace">
+  <p-toast></p-toast>
+  <p-confirmDialog></p-confirmDialog>
+  @if (!selectedGroup) {
+  <div class="group-empty">
+    <i class="pi pi-info-circle"></i>
+    <div>
+      <h2>Selecciona un grupo</h2>
+      <p>Elige un grupo para ver su dashboard, tickets y detalles.</p>
+    </div>
+  </div>
+  } @else if (canViewTickets()) {
+  <!-- Header del grupo -->
+  <div class="workspace-header">
+    <div class="group-info">
+      <h1>{{ selectedGroup?.nombre }}</h1>
+      <p>{{ selectedGroup?.categoria }}</p>
+    </div>
+    @if (canCreateTicket()) {
+    <button pButton severity="success" label="Crear Ticket" icon="pi pi-plus" (click)="openCreateTicketModal()">
+    </button>
+    }
+  </div>
+
+    <!-- Navegación con botones -->
+    <div class="tab-navigation">
+      <button pButton [label]="'Dashboard'" [severity]="activeTabIndex === 0 ? 'primary' : 'secondary'"
+        (click)="activeTabIndex = 0">
+      </button>
+      @if (canViewTickets()) {
+      <button pButton [label]="'Kanban'" [severity]="activeTabIndex === 1 ? 'primary' : 'secondary'"
+        (click)="activeTabIndex = 1">
+      </button>
+      <button pButton [label]="'Lista'" [severity]="activeTabIndex === 2 ? 'primary' : 'secondary'"
+        (click)="activeTabIndex = 2">
+      </button>
+      }
+      </div>
+
+    <!-- Contenido según tab activo -->
+    <div class="tab-content">
+      <!-- TAB 1: DASHBOARD/RESUMEN -->
+      @if (activeTabIndex === 0) {
+      <div class="dashboard-view">
+        <!-- Estadísticas por estado -->
+        <div class="stats-grid">
+          <p-card class="stat-card total">
+            <div class="stat-content">
+              <i class="pi pi-ticket"></i>
+              <div class="stat-info">
+                <span class="stat-value">{{ groupStats?.total || 0 }}</span>
+                <span class="stat-label">Total Tickets</span>
+              </div>
+            </div>
+          </p-card>
+      
+          <p-card class="stat-card pendiente">
+            <div class="stat-content">
+              <i class="pi pi-clock"></i>
+              <div class="stat-info">
+                <span class="stat-value">{{ groupStats?.pendiente || 0 }}</span>
+                <span class="stat-label">Pendiente</span>
+              </div>
+            </div>
+          </p-card>
+
+            <p-card class="stat-card en-progreso">
+              <div class="stat-content">
+                <i class="pi pi-cog"></i>
+                <div class="stat-info">
+                  <span class="stat-value">{{ groupStats?.enProgreso || 0 }}</span>
+                  <span class="stat-label">En Progreso</span>
+                </div>
+              </div>
+            </p-card>
+            
+            <p-card class="stat-card hecho">
+              <div class="stat-content">
+                <i class="pi pi-check-circle"></i>
+                <div class="stat-info">
+                  <span class="stat-value">{{ groupStats?.hecho || 0 }}</span>
+                  <span class="stat-label">Hecho</span>
+                </div>
+              </div>
+            </p-card>
+            
+            <p-card class="stat-card bloqueado">
+              <div class="stat-content">
+                <i class="pi pi-ban"></i>
+                <div class="stat-info">
+                  <span class="stat-value">{{ groupStats?.bloqueado || 0 }}</span>
+                  <span class="stat-label">Bloqueado</span>
+                </div>
+              </div>
+            </p-card>
+            </div>
+            
+            <!-- Tickets recientes -->
+            <div class="recent-tickets-section">
+              <h3><i class="pi pi-history"></i> Tickets Recientes</h3>
+              @if (!canViewTickets()) {
+              <p class="no-tickets">No tienes permisos para ver tickets</p>
+              } @else if (recentTickets.length === 0) {
+              <p class="no-tickets">No hay tickets</p>
+              } @else {
+              <p-table [value]="recentTickets">
+                <ng-template #header>
+                  <tr>
+                    <th scope="col">Título</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Prioridad</th>
+                    <th scope="col">Asignado</th>
+                    <th scope="col">Acciones</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-ticket>
+                  <tr>
+                    <td>{{ ticket.titulo }}</td>
+                    <td>
+                      <p-tag [value]="ticket.estado" [severity]="getStatusSeverity(ticket.estado)"></p-tag>
+                    </td>
+                    <td>
+                      <p-tag [value]="ticket.prioridad" [severity]="getPrioritySeverity(ticket.prioridad)"></p-tag>
+                    </td>
+                    <td>{{ ticket.asignadoA }}</td>
+                    <td>
+                      @if (canViewTickets()) {
+                      <button pButton icon="pi pi-eye" severity="info" size="small" (click)="openTicketDetail(ticket)">
+                      </button>
+                      }
+                    </td>
+                    </tr>
+                    </ng-template>
+                    </p-table>
+                    }
+                    </div>
+                    </div>
+                    }
+                    
+                    <!-- TAB 2: KANBAN -->
+                    @if (activeTabIndex === 1 && canViewTickets()) {
+                    <div class="kanban-view">
+                      <div class="kanban-board">
+                        <!-- Columna Pendiente -->
+                        <div class="kanban-column pendiente-column" (drop)="onDrop($event, 'Pendiente')" (dragover)="onDragOver($event)">
+                          <div class="column-header">
+                            <h3><i class="pi pi-clock"></i> Pendiente</h3>
+                            <span class="count">{{ pendienteTickets.length }}</span>
+                          </div>
+                          <div class="tickets-container">
+                            @for (ticket of pendienteTickets; track ticket.id) {
+                            <button type="button" class="kanban-card" [draggable]="puedeEditarEstado(ticket)"
+                              (dragstart)="onDragStart($event, ticket)" (click)="openTicketDetail(ticket)">
+                              <h4>{{ ticket.titulo }}</h4>
+                              <p class="description">{{ ticket.descripcion }}</p>
+                              <div class="card-footer">
+                                <p-tag [value]="ticket.prioridad" [severity]="getPrioritySeverity(ticket.prioridad)" size="small"></p-tag>
+                                <span class="assigned"><i class="pi pi-user"></i> {{ ticket.asignadoA }}</span>
+                              </div>
+                            </button>
+                            }
+                          </div>
+                        </div>
+                    
+                        <!-- Columna En Progreso -->
+                        <div class="kanban-column en-progreso-column" (drop)="onDrop($event, 'En Progreso')"
+                          (dragover)="onDragOver($event)">
+                          <div class="column-header">
+                            <h3><i class="pi pi-cog"></i> En Progreso</h3>
+                            <span class="count">{{ enProgresoTickets.length }}</span>
+                          </div>
+                          <div class="tickets-container">
+                            @for (ticket of enProgresoTickets; track ticket.id) {
+                            <button type="button" class="kanban-card" [draggable]="puedeEditarEstado(ticket)"
+                              (dragstart)="onDragStart($event, ticket)" (click)="openTicketDetail(ticket)">
+                              <h4>{{ ticket.titulo }}</h4>
+                              <p class="description">{{ ticket.descripcion }}</p>
+                              <div class="card-footer">
+                                <p-tag [value]="ticket.prioridad" [severity]="getPrioritySeverity(ticket.prioridad)" size="small"></p-tag>
+                                <span class="assigned"><i class="pi pi-user"></i> {{ ticket.asignadoA }}</span>
+                              </div>
+                            </button>
+                            }
+                          </div>
+                        </div>
+                    
+                        <!-- Columna Hecho -->
+                        <div class="kanban-column hecho-column" (drop)="onDrop($event, 'Hecho')" (dragover)="onDragOver($event)">
+                          <div class="column-header">
+                            <h3><i class="pi pi-check-circle"></i> Hecho</h3>
+                            <span class="count">{{ hechoTickets.length }}</span>
+                          </div>
+                          <div class="tickets-container">
+                            @for (ticket of hechoTickets; track ticket.id) {
+                            <button type="button" class="kanban-card" [draggable]="puedeEditarEstado(ticket)"
+                              (dragstart)="onDragStart($event, ticket)" (click)="openTicketDetail(ticket)">
+                              <h4>{{ ticket.titulo }}</h4>
+                              <p class="description">{{ ticket.descripcion }}</p>
+                              <div class="card-footer">
+                                <p-tag [value]="ticket.prioridad" [severity]="getPrioritySeverity(ticket.prioridad)" size="small"></p-tag>
+                                <span class="assigned"><i class="pi pi-user"></i> {{ ticket.asignadoA }}</span>
+                              </div>
+                            </button>
+                            }
+                          </div>
+                        </div>
+                    
+                        <!-- Columna Bloqueado -->
+                        <div class="kanban-column bloqueado-column" (drop)="onDrop($event, 'Bloqueado')" (dragover)="onDragOver($event)">
+                          <div class="column-header">
+                            <h3><i class="pi pi-ban"></i> Bloqueado</h3>
+                            <span class="count">{{ bloqueadoTickets.length }}</span>
+                          </div>
+                          <div class="tickets-container">
+                            @for (ticket of bloqueadoTickets; track ticket.id) {
+                            <button type="button" class="kanban-card" [draggable]="puedeEditarEstado(ticket)"
+                              (dragstart)="onDragStart($event, ticket)" (click)="openTicketDetail(ticket)">
+                              <h4>{{ ticket.titulo }}</h4>
+                              <p class="description">{{ ticket.descripcion }}</p>
+                              <div class="card-footer">
+                                <p-tag [value]="ticket.prioridad" [severity]="getPrioritySeverity(ticket.prioridad)" size="small"></p-tag>
+                                <span class="assigned"><i class="pi pi-user"></i> {{ ticket.asignadoA }}</span>
+                              </div>
+                            </button>
+                            }
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    }
+                    
+                    <!-- TAB 3: LISTA -->
+                    @if (activeTabIndex === 2 && canViewTickets()) {
+                    <div class="lista-view">
+                      <!-- Filtros rápidos -->
+                      <div class="quick-filters">
+                        <h3><i class="pi pi-bolt"></i> Filtros Rápidos</h3>
+                        <div class="quick-filters-buttons">
+                          <button pButton label="Mis Tickets" icon="pi pi-user" severity="info" [outlined]="!filtroMisTickets" size="small"
+                            (click)="aplicarFiltroRapido('mis-tickets')">
+                          </button>
+                          <button pButton label="Sin Asignar" icon="pi pi-question-circle" severity="warn" [outlined]="!filtroSinAsignar"
+                            size="small" (click)="aplicarFiltroRapido('sin-asignar')">
+                          </button>
+                          <button pButton label="Prioridad Alta" icon="pi pi-exclamation-triangle" severity="danger"
+                            [outlined]="!filtroPrioridadAlta" size="small" (click)="aplicarFiltroRapido('prioridad-alta')">
+                          </button>
+                          <button pButton label="Limpiar Filtros" icon="pi pi-times" severity="secondary" size="small" (click)="limpiarFiltros()">
+                          </button>
+                          </div>
+                          </div>
+
+          <!-- Filtros -->
+          <div class="filters-section">
+            <h3><i class="pi pi-filter"></i> Filtros</h3>
+            <div class="filters-grid">
+              <div class="filter-item">
+                <label for="filtroEstado">Estado</label>
+                <p-select id="filtroEstado" [(ngModel)]="filtroEstado" [options]="[
+                                                                    {label: 'Todos', value: 'Todos'},
+                                                                    {label: 'Pendiente', value: 'Pendiente'},
+                                                                    {label: 'En Progreso', value: 'En Progreso'},
+                                                                    {label: 'Hecho', value: 'Hecho'},
+                                                                    {label: 'Bloqueado', value: 'Bloqueado'}
+                                              ]" optionLabel="label" optionValue="value" (onChange)="aplicarFiltros()"
+                  class="w-full">
+                </p-select>
+              </div>
+          
+              <div class="filter-item">
+                <label for="filtroPrioridad">Prioridad</label>
+                <p-select id="filtroPrioridad" [(ngModel)]="filtroPrioridad" [options]="[
+                                                {label: 'Todos', value: 'Todos'},
+                                                {label: 'Alta', value: 'Alta'},
+                                                {label: 'Media', value: 'Media'},
+                                                {label: 'Baja', value: 'Baja'}
+                                              ]" optionLabel="label" optionValue="value" (onChange)="aplicarFiltros()"
+                  class="w-full">
+                </p-select>
+              </div>
+          
+              <div class="filter-item">
+                <label for="filtroAsignado">Asignado a</label>
+                <input pInputText id="filtroAsignado" [(ngModel)]="filtroAsignado" (input)="aplicarFiltros()"
+                  placeholder="Filtrar por usuario..." class="w-full">
+              </div>
+          
+              <div class="filter-item">
+                <label for="busquedaTexto">Búsqueda</label>
+                <input pInputText id="busquedaTexto" [(ngModel)]="busquedaTexto" (input)="aplicarFiltros()"
+                  placeholder="Buscar en título o descripción..." class="w-full">
+              </div>
+            </div>
+          </div>
+          
+          <!-- Tabla con ordenamiento -->
+          <p-table [value]="filteredTickets" [tableStyle]="{'min-width': '100%'}">
+            <ng-template #header>
+              <tr>
+                <th scope="col" (click)="cambiarOrden('id')" (keydown.enter)="cambiarOrden('id')" tabindex="0" style="cursor: pointer;">
+                  ID
+                  @if (ordenarPor === 'id') {
+                  <i [class]="ordenAscendente ? 'pi pi-sort-up' : 'pi pi-sort-down'"></i>
+                  }
+                </th>
+                <th scope="col" (click)="cambiarOrden('titulo')" (keydown.enter)="cambiarOrden('titulo')" tabindex="0"
+                  style="cursor: pointer;">
+                  Título
+                  @if (ordenarPor === 'titulo') {
+                  <i [class]="ordenAscendente ? 'pi pi-sort-alpha-up' : 'pi pi-sort-alpha-down'"></i>
+                  }
+                </th>
+                <th scope="col" (click)="cambiarOrden('estado')" (keydown.enter)="cambiarOrden('estado')" tabindex="0"
+                  style="cursor: pointer;">
+                  Estado
+                  @if (ordenarPor === 'estado') {
+                  <i [class]="ordenAscendente ? 'pi pi-sort-alpha-up' : 'pi pi-sort-alpha-down'"></i>
+                  }
+                </th>
+                <th scope="col" (click)="cambiarOrden('prioridad')" (keydown.enter)="cambiarOrden('prioridad')" tabindex="0"
+                  style="cursor: pointer;">
+                  Prioridad
+                  @if (ordenarPor === 'prioridad') {
+                  <i [class]="ordenAscendente ? 'pi pi-sort-amount-up' : 'pi pi-sort-amount-down'"></i>
+                  }
+                </th>
+                <th scope="col">Asignado</th>
+                <th scope="col" (click)="cambiarOrden('fechaLimite')" (keydown.enter)="cambiarOrden('fechaLimite')" tabindex="0"
+                  style="cursor: pointer;">
+                  Fecha Límite
+                  @if (ordenarPor === 'fechaLimite') {
+                  <i [class]="ordenAscendente ? 'pi pi-sort-up' : 'pi pi-sort-down'"></i>
+                  }
+                </th>
+                <th scope="col">Acciones</th>
+                </tr>
+                </ng-template>
+                <ng-template #body let-ticket>
+                  <tr>
+                    <td>{{ ticket.id }}</td>
+                    <td>{{ ticket.titulo }}</td>
+                    <td>
+                      <p-tag [value]="ticket.estado" [severity]="getStatusSeverity(ticket.estado)"></p-tag>
+                    </td>
+                    <td>
+                      <p-tag [value]="ticket.prioridad" [severity]="getPrioritySeverity(ticket.prioridad)"></p-tag>
+                    </td>
+                    <td>{{ ticket.asignadoA }}</td>
+                    <td>{{ ticket.fechaLimite ? (ticket.fechaLimite | date:'dd/MM/yyyy') : '-' }}</td>
+                    <td>
+                      <div class="action-buttons">
+                        @if (puedeEditarTicket(ticket)) {
+                        <button pButton icon="pi pi-pencil" severity="warn" size="small" (click)="openEditTicketModal(ticket)"
+                          title="Editar ticket">
+                        </button>
+                        } @else if (puedeEditarEstado(ticket)) {
+                        <button pButton icon="pi pi-pencil" severity="warn" size="small" (click)="openEditStatusModal(ticket)"
+                          title="Editar estado">
+                        </button>
+                        }
+                        <button pButton icon="pi pi-eye" severity="info" size="small" (click)="openTicketDetail(ticket)"
+                          title="Ver detalle">
+                        </button>
+                    @if (canDeleteTicket(ticket)) {
+                    <button pButton icon="pi pi-trash" severity="danger" size="small" (click)="deleteTicket(ticket)"
+                      [disabled]="deletingTicketId === ticket.id" [loading]="deletingTicketId === ticket.id" title="Eliminar ticket">
+                    </button>
+                    }
+                  </div>
+                  </td>
+                  </tr>
+                  </ng-template>
+                  </p-table>
+                  </div>
+                  }
+    </div>
+  }
+
+<!-- Modal Crear Ticket -->
+<p-dialog
+  header="Crear Nuevo Ticket" 
+  [(visible)]="displayCreateModal" 
+  [modal]="true" 
+  [style]="{width: '600px'}">
+  <div class="ticket-form">
+    <div class="field">
+      <label for="titulo">Título *</label>
+      <input pInputText id="titulo" [(ngModel)]="newTicket.titulo" class="w-full" placeholder="Ingrese el título del ticket">
+      </div>
+
+    <div class="field">
+      <label for="descripcion">Descripción</label>
+      <textarea id="descripcion" [(ngModel)]="newTicket.descripcion" rows="4" class="w-full form-textarea"
+        placeholder="Describa el ticket...">
+            </textarea>
+      </div>
+
+    <div class="field">
+      <label for="estado">Estado</label>
+      <p-select id="estado" [(ngModel)]="newTicket.estado" [options]="estadoOptions" optionLabel="label" optionValue="value"
+        class="w-full" appendTo="body">
+      </p-select>
+      </div>
+
+    <div class="field">
+      <label for="prioridad">Prioridad</label>
+      <p-select id="prioridad" [(ngModel)]="newTicket.prioridad" [options]="prioridadOptions" optionLabel="label"
+        optionValue="value" class="w-full" appendTo="body">
+      </p-select>
+      </div>
+<div class="field">
+  <label for="asignadoA">Asignado a</label>
+  <p-select id="asignadoA" [(ngModel)]="newTicket.asignadoA" [options]="groupUserOptions" optionLabel="label"
+    optionValue="value" class="w-full" appendTo="body" placeholder="Selecciona usuario">
+  </p-select>
+    </div>
+
+    <div class="field">
+      <label for="fechaLimite">Fecha Límite</label>
+      <p-datepicker id="fechaLimite" [(ngModel)]="newTicket.fechaLimite" [showIcon]="true" class="w-full">
+      </p-datepicker>
+      </div>
+      </div>
+      
+      <ng-template #footer>
+        <button pButton label="Cancelar" severity="secondary" (click)="displayCreateModal = false">
+        </button>
+        @if (canCreateTicket()) {
+          <button pButton label="Crear Ticket" severity="success" (click)="createTicket()" [disabled]="isSavingTicket"
+            [loading]="isSavingTicket">
+          </button>
+        }
+      </ng-template>
+      </p-dialog>
+      <!-- Modal Detalle de Ticket -->
+      <p-dialog header="Detalle del Ticket" [(visible)]="displayTicketModal" [modal]="true"
+        [style]="{width: '800px', maxHeight: '90vh'}">
+        @if (selectedTicket) {
+        <div class="ticket-detail">
+          <div class="detail-section">
+            <h3>{{ selectedTicket.titulo }}</h3>
+            <p class="ticket-description">{{ selectedTicket.descripcion }}</p>
+          </div>
+      
+          <div class="detail-grid">
+            <div class="detail-item">
+              <span class="detail-label">Estado:</span>
+              <p-tag [value]="selectedTicket.estado" [severity]="getStatusSeverity(selectedTicket.estado)"></p-tag>
+            </div>
+      
+            <div class="detail-item">
+              <span class="detail-label">Prioridad:</span>
+              <p-tag [value]="selectedTicket.prioridad" [severity]="getPrioritySeverity(selectedTicket.prioridad)"></p-tag>
+            </div>
+      
+            <div class="detail-item">
+              <span class="detail-label">Asignado a:</span>
+              <span>{{ selectedTicket.asignadoA }}</span>
+            </div>
+      
+            <div class="detail-item">
+              <span class="detail-label">Creado por:</span>
+              <span>{{ selectedTicket.creadoPor }}</span>
+            </div>
+      
+            <div class="detail-item">
+              <span class="detail-label">Fecha de Creación:</span>
+              <span>{{ selectedTicket.fechaCreacion | date:'dd/MM/yyyy HH:mm' }}</span>
+            </div>
+      
+            @if (selectedTicket.fechaLimite) {
+            <div class="detail-item">
+              <span class="detail-label">Fecha Límite:</span>
+              <span>{{ selectedTicket.fechaLimite | date:'dd/MM/yyyy' }}</span>
+            </div>
+            }
+          </div>
+      
+          <!-- Sección de Comentarios -->
+          <div class="comments-section">
+            <h4><i class="pi pi-comments"></i> Comentarios ({{ selectedTicket.comentarios.length }})</h4>
+      
+            <!-- Formulario para agregar comentario -->
+            @if (hasPermission('comment:add')) {
+              <div class="add-comment">
+                <textarea [(ngModel)]="nuevoComentario" rows="3" class="w-full form-textarea" placeholder="Escribe un comentario...">
+                                                                                </textarea>
+                <button pButton label="Agregar Comentario" icon="pi pi-send" severity="success" size="small"
+                  (click)="agregarComentario()" [disabled]="!nuevoComentario.trim() || isSavingComment" [loading]="isSavingComment">
+                </button>
+                </div>
+            }
+      
+            <!-- Lista de comentarios -->
+            <div class="comments-list">
+              @if (selectedTicket.comentarios.length === 0) {
+              <p class="no-comments">No hay comentarios aún</p>
+              } @else {
+              @for (comentario of selectedTicket.comentarios; track comentario.id) {
+              <div class="comment-item">
+                <div class="comment-header">
+                  <span class="comment-author"><i class="pi pi-user"></i> {{ comentario.usuario }}</span>
+                  <span class="comment-date">{{ comentario.fecha | date:'dd/MM/yyyy HH:mm' }}</span>
+                </div>
+                <p class="comment-text">{{ comentario.texto }}</p>
+              </div>
+              }
+              }
+            </div>
+          </div>
+      
+          <!-- Sección de Historial -->
+          <div class="history-section">
+            <h4><i class="pi pi-history"></i> Historial de Cambios ({{ selectedTicket.historial.length }})</h4>
+      
+            <div class="history-timeline">
+              @if (selectedTicket.historial.length === 0) {
+              <p class="no-history">No hay historial disponible</p>
+              } @else {
+              @for (entry of selectedTicket.historial; track entry.id) {
+              <div class="history-entry">
+                <div class="history-icon">
+                  <i class="pi pi-circle-fill"></i>
+                </div>
+                <div class="history-content">
+                  <div class="history-header">
+                    <span class="history-user">{{ entry.usuario }}</span>
+                    <span class="history-date">{{ entry.fecha | date:'dd/MM/yyyy HH:mm' }}</span>
+                  </div>
+                  <p class="history-action">
+                    {{ entry.accion }}
+                    @if (entry.campo) {
+                    <span class="history-field">{{ entry.campo }}</span>:
+                    @if (entry.valorAnterior) {
+                    <span class="history-old-value">{{ entry.valorAnterior }}</span>
+                    <i class="pi pi-arrow-right"></i>
+                    }
+                    <span class="history-new-value">{{ entry.valorNuevo }}</span>
+                    }
+                  </p>
+                </div>
+              </div>
+              }
+              }
+            </div>
+          </div>
+        </div>
+        }
+      
+        <ng-template #footer>
+          @if (selectedTicket && puedeEditarTicket(selectedTicket)) {
+          <button pButton label="Editar Ticket" severity="warn" icon="pi pi-pencil"
+            (click)="displayTicketModal = false; openEditTicketModal(selectedTicket)">
+          </button>
+          }
+          @if (selectedTicket && canDeleteTicket(selectedTicket)) {
+          <button pButton label="Eliminar Ticket" severity="danger" icon="pi pi-trash" (click)="deleteTicket(selectedTicket)"
+            [disabled]="deletingTicketId === selectedTicket.id" [loading]="deletingTicketId === selectedTicket.id">
+          </button>
+          }
+          <button pButton label="Cerrar" severity="secondary" (click)="displayTicketModal = false">
+          </button>
+        </ng-template>
+      </p-dialog>
+      
+      <!-- Modal Editar Estado -->
+      <p-dialog header="Editar Estado del Ticket" [(visible)]="displayEditStatusModal" [modal]="true"
+        [style]="{width: '500px'}">
+        @if (editingTicket) {
+        <div class="edit-status-content">
+          <div class="ticket-info">
+            <h4>{{ editingTicket.titulo }}</h4>
+            <p class="ticket-id">ID: {{ editingTicket.id }}</p>
+          </div>
+
+          <div class="field">
+            <label for="editEstado">Nuevo Estado *</label>
+            <p-select id="editEstado" [(ngModel)]="editingTicket.estado" [options]="estadoOptions" optionLabel="label"
+              optionValue="value" class="w-full" appendTo="body">
+            </p-select>
+          </div>
+          
+          <div class="current-status">
+            <span class="label">Estado actual:</span>
+            <p-tag [value]="editingTicket.estado" [severity]="getStatusSeverity(editingTicket.estado)"></p-tag>
+          </div>
+          </div>
+          }
+  
+  <ng-template #footer>
+    <button pButton label="Cancelar" severity="secondary" (click)="displayEditStatusModal = false">
+    </button>
+    <button pButton label="Actualizar Estado" severity="success" icon="pi pi-check" (click)="updateTicketStatus()"
+      [disabled]="isSavingStatus" [loading]="isSavingStatus">
+    </button>
+  </ng-template>
+  </p-dialog>
+  
+  <!-- Modal Editar Ticket Completo -->
+  <p-dialog header="Editar Ticket" [(visible)]="displayEditModal" [modal]="true" [style]="{width: '700px'}">
+    @if (selectedTicket) {
+    <div class="ticket-form">
+      <div class="permissions-info">
+        <i class="pi pi-info-circle"></i>
+        @if (puedeEditarTicket(selectedTicket)) {
+        <span>Tienes permisos completos de edición (creador del ticket)</span>
+        } @else if (puedeEditarEstado(selectedTicket)) {
+        <span>Puedes editar solo el estado (usuario asignado)</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="editTitulo">Título *</label>
+        <input pInputText
+          id="editTitulo" 
+          [(ngModel)]="selectedTicket.titulo" 
+          class="w-full" 
+          placeholder="Ingrese el título del ticket"
+          [disabled]="!puedeEditarTicket(selectedTicket)">
+      </div>
+<div class="field">
+  <label for="editDescripcion">Descripción</label>
+  <textarea id="editDescripcion" [(ngModel)]="selectedTicket.descripcion" rows="4" class="w-full form-textarea"
+    placeholder="Describa el ticket..." [disabled]="!puedeEditarTicket(selectedTicket)">
+        </textarea>
+</div>
+
+      <div class="field">
+        <label for="editEstadoFull">Estado</label>
+        <p-select id="editEstadoFull" [(ngModel)]="selectedTicket.estado" [options]="estadoOptions" optionLabel="label"
+          optionValue="value" class="w-full" appendTo="body">
+        </p-select>
+        </div>
+        
+        <div class="field">
+          <label for="editPrioridad">Prioridad</label>
+          <p-select id="editPrioridad" [(ngModel)]="selectedTicket.prioridad" [options]="prioridadOptions" optionLabel="label"
+            optionValue="value" class="w-full" [disabled]="!puedeEditarTicket(selectedTicket)" appendTo="body">
+          </p-select>
+        </div>
+        
+        <div class="field">
+          <label for="editAsignadoA">Asignado a</label>
+          <p-select id="editAsignadoA" [(ngModel)]="selectedTicket.asignadoA" [options]="groupUserOptions" optionLabel="label"
+            optionValue="value" class="w-full" appendTo="body" [disabled]="!puedeEditarTicket(selectedTicket)"
+            placeholder="Selecciona usuario">
+          </p-select>
+        </div>
+<div class="field">
+  <label for="editFechaLimite">Fecha Límite</label>
+  <p-datepicker id="editFechaLimite" [(ngModel)]="selectedTicket.fechaLimite" [showIcon]="true" class="w-full"
+    [disabled]="!puedeEditarTicket(selectedTicket)">
+  </p-datepicker>
+      </div>
+
+      <div class="field-readonly">
+        <span class="detail-label">Creado por:</span>
+        <span>{{ selectedTicket.creadoPor }}</span>
+      </div>
+
+      <div class="field-readonly">
+        <span class="detail-label">Fecha de creación:</span>
+        <span>{{ selectedTicket.fechaCreacion | date:'dd/MM/yyyy HH:mm' }}</span>
+      </div>
+    </div>
+    }
+    
+    <ng-template #footer>
+      <button pButton label="Cancelar" severity="secondary" (click)="displayEditModal = false">
+      </button>
+      <button pButton label="Guardar Cambios" severity="success" icon="pi pi-save" (click)="saveTicketChanges()"
+        [disabled]="isSavingTicket" [loading]="isSavingTicket">
+      </button>
+    </ng-template>
+    </p-dialog>
+@if (selectedGroup && !canViewTickets()) {
+<div class="group-empty">
+  <i class="pi pi-lock"></i>
+  <div>
+    <h2>No tienes permisos para ver tickets</h2>
+    <p>Tu usuario no tiene acceso a los tableros, tablas ni acciones de tickets de este grupo.</p>
+  </div>
+</div>
+}
+</div>

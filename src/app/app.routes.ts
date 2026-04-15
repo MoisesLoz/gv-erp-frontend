@@ -1,73 +1,31 @@
 import { Routes } from '@angular/router';
-import { authGuard, groupGuard, permissionGuard } from './guards/auth.guard';
+import { authGuard } from './guards/auth.guard';
+import { permissionGuard } from './guards/permission.guard';
 
 export const routes: Routes = [
-  { path: '', redirectTo: 'login', pathMatch: 'full' },
-  {
-    path: 'login',
-    loadComponent: () => import('./pages/auth/login/login').then(m => m.LoginComponent)
-  },
-  {
-    path: 'register',
-    loadComponent: () => import('./pages/auth/register/register').then(m => m.RegisterComponent)
-  },
-  {
-    path: 'groups',
-    canActivate: [authGuard],
-    loadComponent: () => import('./pages/groups/groups').then(m => m.GroupsComponent)
-  },
-  {
-    path: '',
-    loadComponent: () => import('./layout/main-layout/main-layout').then(m => m.MainLayoutComponent),
-    canActivate: [authGuard],
-    children: [
-      {
+
+    { path: '', loadComponent: () => import('./pages/landing/landing').then(m => m.Landing) },
+
+    {
         path: 'dashboard',
-        canActivate: [groupGuard],
-        loadComponent: () => import('./pages/dashboard/dashboard').then(m => m.DashboardComponent),
+        canActivate: [authGuard],
+        loadComponent: () => import('./layouts/main-layout/main-layout').then(m => m.MainLayoutComponent),
         children: [
-          {
-            path: '', // Lista por defecto
-            loadComponent: () => import('./pages/ticket-list/ticket-list').then(m => m.TicketListComponent)
-          },
-          {
-            path: 'kanban',
-            canActivate: [permissionGuard], // ✅ Protección de ruta añadida
-            data: { permission: 'ticket:view' },
-            loadComponent: () => import('./pages/kanban/kanban').then(m => m.KanbanComponent)
-          }
+            { path: 'home', loadComponent: () => import('./pages/home/home').then(m => m.Home) },
+            { path: 'group', canActivate: [permissionGuard('group:view')], loadComponent: () => import('./pages/group/group').then(m => m.Group) },
+            { path: 'profile', canActivate: [permissionGuard('ticket:view')], loadComponent: () => import('./pages/user-profile/user-profile').then(m => m.UserProfile) },
+            { path: 'group-management', canActivate: [permissionGuard(['group:create', 'group:edit', 'group:delete', 'group:add'])], loadComponent: () => import('./pages/group-management/group-management').then(m => m.GroupManagement) },
+            { path: 'user', canActivate: [permissionGuard('user:view')], loadComponent: () => import('./pages/user/user').then(m => m.User) },
+            { path: '', redirectTo: 'home', pathMatch: 'full' }
         ]
-      },
-      {
-        path: 'tickets/new',
-        canActivate: [groupGuard, permissionGuard],
-        loadComponent: () => import('./pages/ticket-create/ticket-create').then(m => m.TicketCreateComponent),
-        data: { permission: 'ticket:add' }
-      },
-      {
-        path: 'tickets/:id',
-        canActivate: [groupGuard, permissionGuard],
-        loadComponent: () => import('./pages/ticket-detail/ticket-detail').then(m => m.TicketDetailComponent),
-        data: { permission: 'ticket:view' }
-      },
-      {
-        path: 'profile',
-        loadComponent: () => import('./pages/user-profile/user-profile').then(m => m.UserProfileComponent)
-      },
-      {
-        path: 'group-management',
-        canActivate: [groupGuard, permissionGuard],
-        loadComponent: () => import('./pages/group-management/group-management').then(m => m.GroupManagementComponent),
-        data: { permission: 'group:add' }
-      },
-      {
-        path: 'user-management',
-        canActivate: [groupGuard, permissionGuard],
-        loadComponent: () => import('./pages/user-management/user-management').then(m => m.UserManagementComponent),
-        data: { permission: 'superAdmin' }
-      },
-      { path: '', redirectTo: 'dashboard', pathMatch: 'full' }
-    ]
-  },
-  { path: '**', redirectTo: 'login' }
+    },
+
+    {
+        path: 'auth',
+        children: [
+            { path: 'login', loadComponent: () => import('./pages/auth/login/login').then(m => m.Login) },
+            { path: 'register', loadComponent: () => import('./pages/auth/register/register').then(m => m.Register) }
+        ]
+    },
+
 ];

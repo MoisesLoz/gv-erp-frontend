@@ -1,75 +1,37 @@
-<p-toast></p-toast>
-
-<div class="auth-wrapper">
-    <div class="auth-card">
-
-        <div class="auth-logo">
-            <div class="logo-icon">GV</div>
-            <div>
-                <h2>GV-ERP</h2>
-                <p>Sistema de gestión empresarial</p>
+<div class="login-container">
+    <p-card class="login-card">
+        <ng-template #header>
+            <div class="flex flex-col items-center gap-2 p-4">
+                <h2 class="text-2xl font-bold m-0">Iniciar Sesión</h2>
             </div>
-        </div>
-
-        <form [formGroup]="loginForm" (ngSubmit)="onLogin()">
-
-            <div class="field">
-                <label>Correo electrónico</label>
-                <div class="input-wrapper">
-                    <i class="pi pi-envelope input-icon"></i>
-                    <input pInputText formControlName="email" type="text" placeholder="correo@empresa.com" />
-                </div>
-                <small class="error" *ngIf="loginForm.get('email')?.invalid && loginForm.get('email')?.dirty">
-                    Ingresa un correo válido
-                </small>
+        </ng-template>
+        <form #exampleForm="ngForm" (ngSubmit)="onSubmit(exampleForm)" class="flex flex-col gap-4">
+            @if (loginError) {
+            <p-message severity="error" size="small" variant="simple">{{ loginError }}</p-message>
+            }
+            <div class="flex flex-col gap-1">
+                <input pInputText type="email" id="email" name="email" placeholder="Correo" [(ngModel)]="user.email" #email="ngModel"
+                    required email [invalid]="email.invalid && email.touched" class="w-full" />
+                @if (email.invalid && email.touched) {
+                    <p-message severity="error" size="small" variant="simple">
+                        @if (email.hasError('required')) {
+                            Correo es requerido.
+                        }
+                        @if (email.hasError('email')) {
+                            Ingrese un correo valido.
+                        }
+                    </p-message>
+                }
             </div>
-
-            <div class="field">
-                <label>Contraseña</label>
-                <div class="input-wrapper">
-                    <i class="pi pi-lock input-icon"></i>
-                    <input pInputText formControlName="password"
-                        [type]="showPassword ? 'text' : 'password'"
-                        placeholder="Tu contraseña" />
-                    <button type="button" class="toggle-password" (click)="showPassword = !showPassword" tabindex="-1">
-                        <i class="pi" [class.pi-eye]="!showPassword" [class.pi-eye-slash]="showPassword"></i>
-                    </button>
-                </div>
+            <div class="flex flex-col gap-1">
+                <input pInputText type="password" id="password" placeholder="Contraseña" name="password" [(ngModel)]="user.password"
+                    #password="ngModel" [invalid]="password.invalid && password.touched" required class="w-full" />
+                @if (password.invalid && password.touched) {
+                    <p-message severity="error" size="small" variant="simple">Contraseña es requerida.</p-message>
+                }
             </div>
-
-            <p-button type="submit" label="Iniciar sesión" icon="pi pi-sign-in"
-                [style]="{'width': '100%', 'margin-top': '0.5rem'}"
-                [loading]="loading">
-            </p-button>
-
+            <button pButton severity="primary" type="submit" label="Entrar" class="w-full"></button>
+            <p class="text-center text-sm m-0">¿No tienes cuenta? <a routerLink="/auth/register" class="text-primary cursor-pointer">Regístrate</a></p>
         </form>
-
-        <div class="auth-footer">
-            <span>¿No tienes cuenta?</span>
-            <a routerLink="/register">Regístrate aquí</a>
-        </div>
-
-        <div class="demo-accounts">
-            <p class="demo-title">Cuentas de prueba</p>
-            <div class="demo-grid">
-                <button type="button" class="demo-btn" (click)="fillDemo('superadmin@gverp.com', 'Super123#')">
-                    <span class="demo-role super">SuperAdmin</span>
-                    <span>superadmin@gverp.com</span>
-                </button>
-                <button type="button" class="demo-btn" (click)="fillDemo('admin@gmail.com', 'Admin123')">
-                    <span class="demo-role admin">Admin</span>
-                    <span>admin@gmail.com</span>
-                </button>
-                <button type="button" class="demo-btn" (click)="fillDemo('jorge@gmail.com', 'Admin123')">
-                    <span class="demo-role user">Usuario</span>
-                    <span>jorge@gmail.com</span>
-                </button>
-                <button type="button" class="demo-btn" (click)="fillDemo('ana@gmail.com', 'Admin123')">
-                    <span class="demo-role user">Usuario</span>
-                    <span>ana@gmail.com</span>
-                </button>
-            </div>
-        </div>
-
-    </div>
+    </p-card>
 </div>

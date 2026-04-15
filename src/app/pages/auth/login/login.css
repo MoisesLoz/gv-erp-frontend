@@ -1,206 +1,125 @@
-.auth-logo {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    margin-bottom: 2rem;
-    padding-bottom: 1.5rem;
-    border-bottom: 1px solid #334155;
-}
-
-.logo-icon {
-    width: 48px;
-    height: 48px;
-    background: linear-gradient(135deg, #3b82f6, #8b5cf6);
-    border-radius: 12px;
+:host {
+  width: 100vw;
+  height: 100vh;
+    position: fixed;
+    top: 0;
+    left: 0;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background:
+      radial-gradient(circle at top left, rgba(59, 130, 246, 0.18), transparent 28%),
+      radial-gradient(circle at bottom right, rgba(16, 185, 129, 0.16), transparent 24%),
+      linear-gradient(135deg, #0f172a 0%, #111827 55%, #1e293b 100%);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-weight: 800;
-    font-size: 1rem;
-    color: white;
-    flex-shrink: 0;
 }
 
-.auth-logo h2 {
-    color: #f1f5f9;
-    font-size: 1.25rem;
-    font-weight: 700;
-    margin: 0 0 0.2rem;
+.login-container {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+    justify-content: center;
+  padding: 1.5rem;
 }
 
-.auth-logo p {
-    color: #64748b;
-    font-size: 0.8rem;
+.login-card {
+  width: 100%;
+  max-width: 430px;
+  }
+  
+  :host ::ng-deep .login-card .p-card {
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 24px;
+    background: rgba(15, 23, 42, 0.9) !important;
+    backdrop-filter: blur(18px);
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.35);
+  }
+  
+  :host ::ng-deep .login-card .p-card-body,
+  :host ::ng-deep .login-card .p-card-content {
+    background: transparent !important;
+  }
+  
+  .login-card .flex.flex-col.items-center.gap-2.p-4 {
+    padding: 2rem 2rem 1rem !important;
+  }
+  
+  .login-card h2 {
     margin: 0;
-}
-
-.field {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-    margin-bottom: 1.25rem;
-}
-
-.field label {
-    color: #94a3b8;
-    font-size: 0.82rem;
-    font-weight: 500;
-}
-
-.input-wrapper {
-    position: relative;
-    display: flex;
-    align-items: center;
-}
-
-.input-icon {
-    position: absolute;
-    left: 0.9rem;
-    color: #475569;
-    font-size: 0.9rem;
-    z-index: 1;
-    pointer-events: none;
-}
-
-.input-wrapper input {
-    width: 100%;
-    background: #0f172a !important;
-    border: 1px solid #334155 !important;
-    color: #f1f5f9 !important;
-    border-radius: 8px;
-    padding: 0.75rem 2.75rem !important;
-    font-size: 0.9rem;
-    transition: border-color 0.15s;
-}
-
-.input-wrapper input:focus {
-    outline: none !important;
-    border-color: #3b82f6 !important;
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15) !important;
-}
-
-.input-wrapper input::placeholder {
-    color: #475569;
-}
-
-.toggle-password {
-    position: absolute;
-    right: 0.75rem;
-    background: transparent;
-    border: none;
-    color: #475569;
-    cursor: pointer;
-    padding: 0.25rem;
-    display: flex;
-    align-items: center;
-    transition: color 0.15s;
-}
-
-.toggle-password:hover {
-    color: #94a3b8;
-}
-
-.error {
-    color: #ef4444;
-    font-size: 0.75rem;
-}
-
-.auth-footer {
-    margin-top: 1.5rem;
-    padding-top: 1.25rem;
-    border-top: 1px solid #334155;
+    color: #f8fafc;
+    font-size: 2rem;
+    font-weight: 800;
     text-align: center;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.4rem;
-    font-size: 0.875rem;
-    color: #64748b;
-}
-
-.auth-footer a {
-    color: #3b82f6;
-    text-decoration: none;
-    font-weight: 500;
-}
-
-.auth-footer a:hover {
-    color: #60a5fa;
-}
-
-/* Demo accounts */
-.demo-accounts {
-    margin-top: 1.25rem;
-    background: #0f172a;
-    border: 1px solid #1e293b;
-    border-radius: 10px;
-    padding: 1rem;
-}
-
-.demo-title {
-    color: #475569;
-    font-size: 0.72rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    margin: 0 0 0.75rem;
-}
-
-.demo-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.4rem;
-}
-
-.demo-btn {
+      width: 100%;
+  }
+  
+  .login-card form {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 0.2rem;
-    padding: 0.5rem 0.65rem;
-    background: #1e293b;
-    border: 1px solid #334155;
-    border-radius: 7px;
-    cursor: pointer;
-    transition: all 0.15s;
-    text-align: left;
+  gap: 1rem;
+  padding: 0 2rem 2rem;
+  align-items: center;
+  }
+  
+  .login-card .flex.flex-col.gap-1 {
+    width: 100%;
+    max-width: 340px;
 }
 
-.demo-btn:hover {
-    background: #334155;
-    border-color: #475569;
-}
-
-.demo-btn span:last-child {
-    color: #64748b;
-    font-size: 0.7rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 100%;
-}
-
-.demo-role {
-    font-size: 0.68rem;
+.login-card input[type="email"],
+.login-card input[type="password"] {
+  padding: 0.95rem 1rem;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 12px;
+    font-size: 0.95rem;
+    transition: all 0.25s ease;
+    background: rgba(30, 41, 59, 0.95);
+    color: #f8fafc;
+    width: 100%;
+  }
+  
+  .login-card input[type="email"]:focus,
+  .login-card input[type="password"]:focus {
+  border-color: #60a5fa;
+    box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.16);
+    outline: none;
+  }
+.login-card input::placeholder {
+  color: #94a3b8;
+  }
+  
+  .login-card button {
+  min-height: 3rem;
+    border-radius: 12px;
     font-weight: 700;
-    padding: 0.1rem 0.4rem;
-    border-radius: 4px;
+    box-shadow: 0 12px 24px rgba(16, 185, 129, 0.22);
+    width: 100%;
+      max-width: 340px;
+  }
+  
+  .login-card p {
+  margin: 0.25rem 0 0;
+    color: #cbd5e1;
+    text-align: center;
 }
 
-.demo-role.super {
-    background: #4c1d9520;
-    color: #c4b5fd;
-    border: 1px solid #7c3aed40;
-}
-
-.demo-role.admin {
-    background: #1e40af20;
-    color: #60a5fa;
-    border: 1px solid #3b82f640;
-}
-
-.demo-role.user {
-    background: #064e3b20;
-    color: #6ee7b7;
-    border: 1px solid #10b98140;
+.login-card a {
+  color: #60a5fa;
+  text-decoration: none;
+  font-weight: 600;
+  }
+  
+  .login-card a:hover {
+  color: #93c5fd;
+  }
+  
+  @media (max-width: 640px) {
+    .login-container {
+      padding: 1rem;
+    }
+  
+    .login-card form {
+      padding: 0 1.25rem 1.5rem;
+    }
 }
